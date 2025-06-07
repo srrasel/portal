@@ -12,9 +12,8 @@ if (!defined('ABSPATH')) {
 }
 
 // Enqueue styles and scripts
-// Enqueue styles and scripts
 function gmct_portal_enqueue_assets() {
-    if (is_page(get_option('gmct_portal_dashboard_page_id'))) {
+   
         wp_enqueue_style('gmct-portal-style', plugin_dir_url(__FILE__) . 'assets/style.css', array(), '1.6');
         wp_enqueue_script('gmct-portal-script', plugin_dir_url(__FILE__) . 'assets/script.js', array('jquery'), '1.6', true);
         wp_enqueue_script('gmct-podcast-frontend', plugin_dir_url(__FILE__) . 'assets/podcast-frontend.js', array('jquery'), '1.0.1', true);
@@ -26,13 +25,11 @@ function gmct_portal_enqueue_assets() {
             'load_nonce' => wp_create_nonce('gmct_load_content_nonce'),
             'logout_url' => wp_logout_url(),
         ));
-    }
 }
 add_action('wp_enqueue_scripts', 'gmct_portal_enqueue_assets');
 
-
-
 require_once plugin_dir_path(__FILE__) . 'post-type.php';
+
 // Create Dashboard Page
 function gmct_portal_create_dashboard_page() {
     $dashboard_page = array(
@@ -47,9 +44,6 @@ function gmct_portal_create_dashboard_page() {
     update_option('gmct_portal_dashboard_page_id', $page_id);
 }
 register_activation_hook(__FILE__, 'gmct_portal_create_dashboard_page');
-
-
-
 
 // Dashboard Shortcode with Modern HTML Design
 function gmct_portal_dashboard_shortcode() {
@@ -245,6 +239,8 @@ function gmct_portal_dashboard_shortcode() {
                 </div>
 
                 <!-- Blog Section -->
+                
+                <!-- Blog Section -->
                 <div id="blog-section" class="section" style="display: none;">
                     <div class="content-grid">
                         <?php
@@ -304,11 +300,9 @@ function gmct_portal_dashboard_shortcode() {
                     </div>
                 </div>
 
-            
-    <div id="podcast-section" class="podcast-section">
-                 
-             <?php require_once plugin_dir_path(__FILE__) . 'includes/podcast.php';?>
-                    </div>
+                <div id="podcast-section" class="podcast-section">
+                    <?php require_once plugin_dir_path(__FILE__) . 'includes/podcast.php';?>
+                </div>
 
                 <div id="highlight-section" class="section" style="display: none;">
                     <div class="content-placeholder">
@@ -420,29 +414,45 @@ function gmct_portal_dashboard_shortcode() {
                 }
             });
 
-            // Daily check-in functionality
+            // Daily check-in functionality with AJAX
             checkinBtn.addEventListener('click', function() {
-                // You can implement AJAX call here to handle check-in
-                // For now, we'll just show an alert
-                alert('Daily check-in feature - implement AJAX call to your check-in handler');
+                const button = this;
+                const originalText = button.innerHTML;
                 
-                // Example AJAX call structure:
-                /*
+                // Disable button and show loading state
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Checking in...';
+                
+                // Make AJAX request
                 fetch('<?php echo admin_url('admin-ajax.php'); ?>', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/x-www-form-urlencoded',
                     },
-                    body: 'action=gmct_daily_checkin&nonce=<?php echo wp_create_nonce('gmct_checkin_nonce'); ?>'
+                    body: 'action=gmct_checkin&nonce=<?php echo wp_create_nonce('gmct_checkin_nonce'); ?>'
                 })
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
+                        // Show success message
+                        alert(data.data.message);
+                        
                         // Update UI with new points/streak
-                        location.reload(); // Or update specific elements
+                        location.reload(); // Reload to update all stats
+                    } else {
+                        // Show error message
+                        alert(data.data.message || 'Check-in failed. Please try again.');
                     }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('An error occurred. Please try again.');
+                })
+                .finally(() => {
+                    // Re-enable button
+                    button.disabled = false;
+                    button.innerHTML = originalText;
                 });
-                */
             });
         });
         </script>
@@ -457,8 +467,6 @@ function gmct_portal_dashboard_shortcode() {
 }
 add_shortcode('gmct_portal_dashboard', 'gmct_portal_dashboard_shortcode');
 
-
-
 // Calculate Multiplier
 function gmct_portal_calculate_multiplier($streak) {
     if ($streak >= 30) {
@@ -471,7 +479,7 @@ function gmct_portal_calculate_multiplier($streak) {
     return 1.0;
 }
 
-// Handle Daily Check-In
+// Handle Daily Check-In (ADDED FROM FIRST FILE)
 function gmct_portal_handle_checkin() {
     check_ajax_referer('gmct_checkin_nonce', 'nonce');
 
@@ -483,8 +491,6 @@ function gmct_portal_handle_checkin() {
 
     $today = gmdate('Y-m-d');
     $yesterday = gmdate('Y-m-d', strtotime('-1 day'));
-
-    error_log('GMCT Check-In: User ID=' . $user_id . ', Last Check-In=' . $last_checkin . ', Streak=' . $streak . ', Points=' . $points);
 
     if ($last_checkin !== $today) {
         if ($last_checkin === $yesterday) {
@@ -504,27 +510,23 @@ function gmct_portal_handle_checkin() {
         $activities[] = array(
             'description' => 'Daily check-in completed',
             'points' => $earned_points,
-            'date' => current_time('mysql'),
-            'timestamp' => current_time('timestamp')
+            'date' => current_time('mysql')
         );
         update_user_meta($user_id, 'gmct_activities', $activities);
-
-        error_log('GMCT Check-In Success: Earned Points=' . $earned_points . ', New Points=' . $points . ', New Streak=' . $streak);
 
         wp_send_json_success(array(
             'message' => 'Check-in successful! You earned ' . $earned_points . ' points.',
             'points' => $points,
             'streak' => $streak,
-            'multiplier' => $multiplier,
-            'earned_points' => $earned_points
+            'multiplier' => $multiplier
         ));
     } else {
-        error_log('GMCT Check-In Error: Already checked in today');
         wp_send_json_error(array('message' => 'You have already checked in today.'));
     }
 }
 add_action('wp_ajax_gmct_checkin', 'gmct_portal_handle_checkin');
 
+// AJAX Handler for Loading Sections
 // AJAX Handler for Loading Sections
 function gmct_portal_load_section() {
     check_ajax_referer('gmct_load_content_nonce', 'nonce');
@@ -608,6 +610,7 @@ function gmct_portal_load_section() {
 add_action('wp_ajax_gmct_load_section', 'gmct_portal_load_section');
 add_action('wp_ajax_nopriv_gmct_load_section', 'gmct_portal_load_section');
 
+
 // Award Points for Content Interaction
 function gmct_portal_award_points($post_id) {
     if (is_singular(array('gmct_blog', 'gmct_podcast', 'gmct_highlight'))) {
@@ -641,6 +644,7 @@ add_action('wp', function() {
         gmct_portal_award_points(get_the_ID());
     }
 });
+
 
 // Display Related Content
 function gmct_portal_related_content($post) {
@@ -685,28 +689,6 @@ add_action('the_content', function($content) {
     return $content;
 });
 
-// Create necessary directories and files on plugin activation
-function gmct_portal_create_files() {
-    $upload_dir = wp_upload_dir();
-    $gmct_dir = $upload_dir['basedir'] . '/gmct-portal';
-    if (!file_exists($gmct_dir)) {
-        wp_mkdir_p($gmct_dir);
-    }
-
-    $files = array(
-        'assets/style.css' => "/* GMCT Portal Styles */\n" . file_get_contents(__DIR__ . '/assets/style.css'),
-        'assets/script.js' => "/* GMCT Portal Scripts */\n" . file_get_contents(__DIR__ . '/assets/script.js'),
-    );
-
-    foreach ($files as $file => $content) {
-        $file_path = $gmct_dir . '/' . $file;
-        $dir = dirname($file_path);
-        if (!file_exists($dir)) {
-            wp_mkdir_p($dir);
-        }
-        file_put_contents($file_path, $content);
-    }
-}
 register_activation_hook(__FILE__, 'gmct_portal_create_files');
 
 ?>
